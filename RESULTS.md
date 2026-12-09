@@ -38,7 +38,7 @@ The top guess names a real failure mode for 98.5% of the 66 test failures that h
 
 ## What the model relies on (permutation importance, drop in PR-AUC)
 
-Rotational speed 0.393, temperature difference 0.264, strain 0.156, power 0.088, torque 0.050. Two of the top four are features I engineered, which is why engineering them mattered.
+Rotational speed 0.393, temperature difference 0.264, strain 0.156, power 0.088, torque 0.050. Three of the top four are features I engineered, which is why engineering them mattered.
 
 ## Engineering checks
 

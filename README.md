@@ -2,7 +2,7 @@
 
 An unplanned breakdown stops a production line. PlantPulse scores a plant of machines from their sensor readings, shows which are likely to fail, the likely failure type and the reasons, raises alerts that a supervisor can acknowledge or resolve, and ranks maintenance by risk times downtime cost.
 
-**Live demo:** https://plantpulse.onrender.com (free tier: the first load after idle takes about a minute) · **API docs:** `/docs`
+**Live demo:** https://plantpulse-kckc.onrender.com (free tier: the first load after idle takes about a minute) · **API docs:** `/docs`
 
 ![Plant floor](docs/screenshots/floor-desktop-dark.png)
 ![Model page](docs/screenshots/model-desktop-dark.png)

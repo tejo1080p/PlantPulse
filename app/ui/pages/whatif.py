@@ -67,6 +67,7 @@ def _gauge(risk: float, threshold: float) -> dict:
                 "anchor": {"show": True, "size": 10},
                 "axisTick": {"show": False},
                 "splitLine": {"show": False},
+                "splitNumber": 5,
                 "axisLabel": {"color": c["text2"], "distance": 24, "fontSize": 11, "formatter": "{value}%"},
                 "detail": {
                     "valueAnimation": True,
