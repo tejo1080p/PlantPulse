@@ -1,0 +1,15 @@
+{
+  "single_prediction": {
+    "median_ms": 24.9,
+    "p95_ms": 26.25
+  },
+  "single_with_explanation": {
+    "median_ms": 37.91,
+    "p95_ms": 41.62
+  },
+  "batch_of_10": {
+    "median_ms": 26.03,
+    "p95_ms": 27.64
+  },
+  "model_file_mb": 2.11
+}

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: plantpulse
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: STORAGE_SECRET
+        generateValue: true
