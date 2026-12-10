@@ -5,8 +5,7 @@ from nicegui import ui
 from app.ml.features import MODE_HINTS, SENSOR_LABELS, SENSOR_RANGES, SENSOR_UNITS, SENSORS
 from app.services.predictor import get_predictor
 from app.ui import theme
-from app.ui.common import STATUS_KIND, STATUS_TEXT, pct
-from app.ui.pages.floor import _why_bars
+from app.ui.common import STATUS_KIND, STATUS_TEXT, pct, reasons_html
 
 PRESETS = {
     "Typical": {
@@ -49,32 +48,41 @@ def _gauge(risk: float, threshold: float) -> dict:
     c = theme.chart_colors()
     return {
         "animation": True,
+        "animationDurationUpdate": 400,
+        "backgroundColor": "transparent",
+        "textStyle": {"fontFamily": theme.FONT},
         "series": [
             {
                 "type": "gauge",
                 "min": 0,
                 "max": 100,
-                "startAngle": 200,
-                "endAngle": -20,
-                "radius": "95%",
+                "startAngle": 180,
+                "endAngle": 0,
+                "radius": "100%",
+                "center": ["50%", "72%"],
                 "axisLine": {
+                    "roundCap": True,
                     "lineStyle": {
-                        "width": 16,
-                        "color": [[threshold * 0.5, "#22C55E"], [threshold, "#F59E0B"], [1, "#EF4444"]],
-                    }
+                        "width": 22,
+                        "color": [
+                            [threshold * 0.5, c["ok_fill"]],
+                            [threshold, c["watch_fill"]],
+                            [1, c["crit_fill"]],
+                        ],
+                    },
                 },
-                "pointer": {"width": 5, "itemStyle": {"color": c["text"]}},
-                "anchor": {"show": True, "size": 10},
+                "pointer": {"width": 5, "length": "62%", "itemStyle": {"color": c["accent"]}},
+                "anchor": {"show": True, "size": 12, "itemStyle": {"color": c["accent"]}},
                 "axisTick": {"show": False},
                 "splitLine": {"show": False},
-                "splitNumber": 5,
-                "axisLabel": {"color": c["text2"], "distance": 24, "fontSize": 11, "formatter": "{value}%"},
+                "axisLabel": {"show": False},
                 "detail": {
                     "valueAnimation": True,
                     "formatter": "{value}%",
                     "color": c["text"],
-                    "fontSize": 30,
-                    "offsetCenter": [0, "55%"],
+                    "fontSize": 34,
+                    "fontWeight": 800,
+                    "offsetCenter": [0, "30%"],
                 },
                 "data": [{"value": round(risk * 100, 1)}],
             }
@@ -89,9 +97,12 @@ def whatif_page() -> None:
         vals = dict(PRESETS["Typical"])
         sliders: dict = {}
         out: dict = {}
+        labels: dict = {}
+        current = {"risk": 0.0}
 
         def recompute() -> None:
             p = pred.predict(vals, explain=True)
+            current["risk"] = p.risk
             gauge.options.clear()
             gauge.options.update(_gauge(p.risk, pred.threshold))
             gauge.update()
@@ -100,15 +111,13 @@ def whatif_page() -> None:
                 theme.pill(f"{STATUS_TEXT[p.status]} · {pct(p.risk, 1)}", STATUS_KIND[p.status])
                 ui.label(
                     f"Likely failure: {p.mode_name}" if p.top_mode else "No failure expected from these readings"
-                ).classes("t14 w600")
+                ).classes("t16 w700")
                 ui.label(
                     MODE_HINTS[p.top_mode]
                     if p.top_mode
                     else "Readings are within the range the model saw on healthy runs."
                 ).classes("t14 text2")
-            out["why"].clear()
-            out["why"].options.update(_why_bars(p.reasons))
-            out["why"].update()
+            out["why"].content = reasons_html(p.reasons)
 
         def set_value(key: str, v) -> None:
             vals[key] = v
@@ -124,15 +133,15 @@ def whatif_page() -> None:
                 labels[k].text = f"{vals[k]:g} {SENSOR_UNITS[k]}"
             recompute()
 
-        labels: dict = {}
-        with ui.row().classes("w-full gap-6 items-start no-wrap max-md:flex-wrap"):
-            with ui.card().classes("card gap-3").style("flex:1 1 380px; min-width:0"):
+        with ui.element("div").classes("two-col"):
+            with ui.element("div").classes("field").style("display:flex; flex-direction:column; gap:12px"):
                 theme.section_title("Sensor readings", "Drag a slider or start from a preset")
                 with ui.row().classes("gap-2 flex-wrap"):
                     for name in PRESETS:
-                        ui.button(name, on_click=lambda _=None, n=name: load_preset(n)).props(
-                            "outline no-caps dense size=sm"
-                        )
+                        b = ui.element("button").props('type="button"').classes("preset")
+                        with b:
+                            ui.label(name)
+                        b.on("click", lambda _=None, n=name: load_preset(n))
                 type_sel = ui.select(
                     {"L": "L (low quality)", "M": "M (medium)", "H": "H (high)"},
                     value=vals["type"],
@@ -142,7 +151,7 @@ def whatif_page() -> None:
                 for k in SENSORS:
                     lo, hi = SENSOR_RANGES[k]
                     with ui.row().classes("w-full justify-between items-center"):
-                        ui.label(SENSOR_LABELS[k]).classes("t14 w500")
+                        ui.label(SENSOR_LABELS[k]).classes("t14 w600")
                         labels[k] = ui.label(f"{vals[k]:g} {SENSOR_UNITS[k]}").classes("t14 num text2")
                     sliders[k] = (
                         ui.slider(
@@ -155,12 +164,14 @@ def whatif_page() -> None:
                         .props(f'label aria-label="{SENSOR_LABELS[k]}"')
                         .classes("w-full")
                     )
-            with ui.column().classes("gap-4").style("flex:1 1 380px; min-width:0"):
-                with ui.card().classes("card gap-2 items-center w-full"):
+            with ui.column().classes("gap-4 w-full min-w-0"):
+                with ui.element("div").classes("field").style("display:flex; flex-direction:column; gap:8px"):
                     theme.section_title("Failure risk", f"Alert threshold {pct(pred.threshold, 0)} (chosen for recall)")
-                    gauge = ui.echart(_gauge(0, pred.threshold)).classes("w-full").style("height:240px")
+                    gauge = theme.themed_chart(lambda: _gauge(current["risk"], pred.threshold), height="300px")
                     out["status"] = ui.column().classes("w-full gap-1 items-center text-center")
-                with ui.card().classes("card gap-2 w-full"):
-                    theme.section_title("Why", "Risk points each reading adds (red) compared with a typical value")
-                    out["why"] = ui.echart(_why_bars([])).classes("w-full").style("height:170px")
+                with ui.element("div").classes("field").style("display:flex; flex-direction:column; gap:8px"):
+                    theme.section_title(
+                        "Why", "Risk points each reading adds (rose) or takes off (grey) versus typical"
+                    )
+                    out["why"] = ui.html("", sanitize=False).classes("w-full")
         recompute()

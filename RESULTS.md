@@ -44,7 +44,7 @@ Rotational speed 0.393, temperature difference 0.264, strain 0.156, power 0.088,
 
 | Check | Result |
 |---|---|
-| `pytest` | 23 tests pass (features, predictor, priorities, API, pages) on SQLite |
+| `pytest` | 24 tests pass and 7 browser tests are skipped without `E2E_BASE_URL` (features, predictor, priorities, API, rate limit, pages) on SQLite |
 | `ruff check` | clean |
 | Scoring latency (local, one thread) | single reading median 24.9 ms; with explanation 37.9 ms; batch of 10 machines 26.0 ms (`python -m scripts.latency`) |
 | Model file | 2.1 MB |

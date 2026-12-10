@@ -4,8 +4,8 @@ An unplanned breakdown stops a production line. PlantPulse scores a plant of mac
 
 **Live demo:** https://plantpulse-kckc.onrender.com (free tier: the first load after idle takes about a minute) · **API docs:** `/docs`
 
-![Plant floor](docs/screenshots/floor-desktop-dark.png)
-![Model page](docs/screenshots/model-desktop-dark.png)
+![Plant floor](docs/screenshots/floor-desktop-light.png)
+![Model page](docs/screenshots/model-desktop-light.png)
 
 ## Results
 

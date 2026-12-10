@@ -13,7 +13,7 @@ def _pr_chart(m: dict) -> dict:
     c = theme.chart_colors()
     series = []
     for name, d in m["models"].items():
-        col = c["accent"] if name == m["chosen_model"] else "#94A3B8"
+        col = c["accent"] if name == m["chosen_model"] else c["bar_neg"]
         pts = sorted(zip(d["pr_curve"]["recall"], d["pr_curve"]["precision"], strict=True))
         series.append(
             {
@@ -21,7 +21,7 @@ def _pr_chart(m: dict) -> dict:
                 "type": "line",
                 "showSymbol": False,
                 "data": pts,
-                "lineStyle": {"width": 2.5 if name == m["chosen_model"] else 1.8, "color": col},
+                "lineStyle": {"width": 3 if name == m["chosen_model"] else 2, "color": col},
                 "itemStyle": {"color": col},
             }
         )
@@ -32,7 +32,7 @@ def _pr_chart(m: dict) -> dict:
             "type": "scatter",
             "symbolSize": 12,
             "data": [[best["recall"], best["precision"]]],
-            "itemStyle": {"color": "#EF4444"},
+            "itemStyle": {"color": c["crit_text"]},
             "z": 10,
         }
     )
@@ -49,40 +49,49 @@ def _pr_chart(m: dict) -> dict:
 def _confusion(m: dict) -> dict:
     c = theme.chart_colors()
     cf = m["models"][m["chosen_model"]]["at_tuned"]["confusion"]
-    data = [[0, 1, cf["tn"]], [1, 1, cf["fp"]], [0, 0, cf["fn"]], [1, 0, cf["tp"]]]
+    # (x, y, value, fill, text): correct cells are green, a missed failure is rose, a false alarm is amber
+    cells = [
+        (0, 1, cf["tn"], c["ok_fill"], c["ok_text"]),
+        (1, 1, cf["fp"], c["watch_fill"], c["watch_text"]),
+        (0, 0, cf["fn"], c["crit_fill"], c["crit_text"]),
+        (1, 0, cf["tp"], c["ok_fill"], c["ok_text"]),
+    ]
     return {
         "animation": False,
+        "backgroundColor": "transparent",
+        "textStyle": {"fontFamily": theme.FONT},
         "grid": {"left": 90, "right": 20, "top": 10, "bottom": 60},
         "xAxis": {
             "type": "category",
             "data": ["Predicted healthy", "Predicted failure"],
             "axisLabel": {"color": c["text"]},
-            "splitArea": {"show": True},
+            "axisLine": {"show": False},
+            "axisTick": {"show": False},
         },
         "yAxis": {
             "type": "category",
             "data": ["Failed", "Healthy"],
             "axisLabel": {"color": c["text"]},
+            "axisLine": {"show": False},
+            "axisTick": {"show": False},
             "name": "Actual",
             "nameTextStyle": {"color": c["text2"]},
-        },
-        "visualMap": {
-            "min": 0,
-            "max": max(cf.values()),
-            "show": False,
-            "inRange": {"color": [c["raised"], c["accent"]]},
-            "type": "piecewise" if False else "continuous",
-            "calculable": False,
         },
         "series": [
             {
                 "type": "heatmap",
-                "data": data,
-                "label": {"show": True, "color": c["text"], "fontSize": 18, "fontWeight": 600},
-                "itemStyle": {"borderColor": c["border"], "borderWidth": 1},
+                "data": [
+                    {
+                        "value": [x, y, v],
+                        "itemStyle": {"color": fill, "borderColor": c["surface"], "borderWidth": 6, "borderRadius": 14},
+                        "label": {"color": txt},
+                    }
+                    for x, y, v, fill, txt in cells
+                ],
+                "label": {"show": True, "fontSize": 22, "fontWeight": 800},
             }
         ],
-        "tooltip": {"backgroundColor": c["raised"], "borderColor": c["border"], "textStyle": {"color": c["text"]}},
+        "tooltip": {"backgroundColor": c["surface"], "borderWidth": 0, "textStyle": {"color": c["text"]}},
     }
 
 
@@ -91,7 +100,7 @@ def _importance(m: dict) -> dict:
     items = list(reversed(m["permutation_importance"][:6]))
     return {
         "animation": False,
-        "grid": {"left": 150, "right": 30, "top": 8, "bottom": 36},
+        "grid": {"left": 150, "right": 56, "top": 8, "bottom": 36},
         "xAxis": {
             "type": "value",
             "name": "Drop in PR-AUC when shuffled",
@@ -99,7 +108,7 @@ def _importance(m: dict) -> dict:
             "nameGap": 24,
             "nameTextStyle": {"color": c["text2"]},
             "axisLabel": {"color": c["text2"]},
-            "splitLine": {"lineStyle": {"color": c["border"]}},
+            "splitLine": {"lineStyle": {"color": c["grid"]}},
         },
         "yAxis": {
             "type": "category",
@@ -111,7 +120,7 @@ def _importance(m: dict) -> dict:
                 "type": "bar",
                 "barMaxWidth": 20,
                 "data": [i["drop_in_pr_auc"] for i in items],
-                "itemStyle": {"color": c["accent"]},
+                "itemStyle": {"color": c["accent"], "borderRadius": [0, 8, 8, 0]},
                 "label": {"show": True, "position": "right", "color": c["text"]},
             }
         ],
@@ -127,7 +136,7 @@ def model_page() -> None:
             return
         best = m["chosen_model"]
         t = m["models"][best]["at_tuned"]
-        with ui.row().classes("w-full gap-3 no-wrap max-sm:flex-wrap"):
+        with ui.element("div").classes("stat-row"):
             for label, val, sub, tip in (
                 ("Recall", t["recall"] * 100, "of real failures caught", "Share of actual failures the model flags"),
                 ("Precision", t["precision"] * 100, "of alerts are real", "Share of alerts that were real failures"),
@@ -144,18 +153,14 @@ def model_page() -> None:
                     "Only about 3 in 100 rows are failures",
                 ),
             ):
-                with ui.element("div").style("flex:1 1 0; min-width:150px"):
-                    pct = label in ("Recall", "Precision")
-                    theme.stat_card(
-                        label,
-                        val,
-                        suffix="%" if pct else "",
-                        decimals=1 if pct else (2 if label == "PR-AUC" else 0),
-                        sub=sub,
-                        tooltip=tip,
-                    )
+                shown = (
+                    f"{val:.1f}%"
+                    if label in ("Recall", "Precision")
+                    else (f"{val:.2f}" if label == "PR-AUC" else f"{val:,}")
+                )
+                theme.stat_tile(label, shown, sub=sub, tooltip=tip)
 
-        with ui.card().classes("card w-full gap-2"):
+        with ui.element("div").classes("field w-full").style("display:flex; flex-direction:column; gap:10px"):
             theme.section_title(
                 "Logistic Regression vs Random Forest",
                 f"Unseen test rows. {best} was chosen on cross-validation PR-AUC from training data only.",
@@ -193,19 +198,19 @@ def model_page() -> None:
                 "and catches nothing. Precision, recall and PR-AUC look at the rare failures."
             ).classes("t14 text2")
 
-        with ui.row().classes("w-full gap-6 no-wrap max-md:flex-wrap"):
-            with ui.card().classes("card gap-2").style("flex:1 1 380px; min-width:0"):
+        with ui.element("div").classes("two-col"):
+            with ui.element("div").classes("field").style("display:flex; flex-direction:column; gap:10px"):
                 theme.section_title("Precision and recall", "Red dot: the chosen alert threshold")
                 theme.themed_chart(lambda: _pr_chart(m), height="340px")
-            with ui.card().classes("card gap-2").style("flex:1 1 380px; min-width:0"):
+            with ui.element("div").classes("field").style("display:flex; flex-direction:column; gap:10px"):
                 theme.section_title("Confusion matrix", f"{best} at threshold {t['threshold']}, unseen rows")
                 theme.themed_chart(lambda: _confusion(m), height="340px")
 
-        with ui.row().classes("w-full gap-6 no-wrap max-md:flex-wrap"):
-            with ui.card().classes("card gap-2").style("flex:1 1 380px; min-width:0"):
+        with ui.element("div").classes("two-col"):
+            with ui.element("div").classes("field").style("display:flex; flex-direction:column; gap:10px"):
                 theme.section_title("What the model relies on", "Permutation importance on unseen rows")
                 theme.themed_chart(lambda: _importance(m), height="280px")
-            with ui.card().classes("card gap-2").style("flex:1 1 380px; min-width:0"):
+            with ui.element("div").classes("field").style("display:flex; flex-direction:column; gap:10px"):
                 theme.section_title(
                     "Failure type",
                     f"Top guess is right for {m['type_top1_accuracy_on_test_failures'] * 100:.1f}% of {m['type_top1_n']} test failures",

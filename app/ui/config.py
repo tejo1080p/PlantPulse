@@ -1,4 +1,4 @@
-"""PlantPulse product config for the shared design system. Numbers come from eval/outputs/metrics.json."""
+"""PlantPulse product config. Numbers come from eval/outputs/metrics.json."""
 
 from app.core.config import get_settings
 from app.services.predictor import load_metrics
@@ -13,6 +13,12 @@ MERMAID = """flowchart LR
   S --> P[(Neon Postgres<br/>machines, alerts)]
   P --> U[Plant floor, alerts,<br/>what-if, priorities]
 """
+
+
+def _last_tick() -> float | None:
+    from app.services.fleet import get_fleet
+
+    return get_fleet().last_tick
 
 
 def product_config() -> ProductConfig:
@@ -33,18 +39,14 @@ def product_config() -> ProductConfig:
         ]
     return ProductConfig(
         name="PlantPulse",
-        tagline="Which machine will fail next, why, and what to fix first.",
-        icon="monitor_heart",
-        accent="#06B6D4",
-        accent_strong="#0E7490",
-        default_dark=True,
         nav=[
-            NavItem("/", "Plant floor", "grid_view"),
-            NavItem("/alerts", "Alerts", "notifications_active"),
+            NavItem("/", "Floor", "grid_view"),
+            NavItem("/alerts", "Alerts", "notifications_none"),
             NavItem("/priorities", "Priorities", "format_list_numbered"),
             NavItem("/whatif", "What-if", "tune"),
             NavItem("/model", "Model", "query_stats"),
         ],
+        last_tick=_last_tick,
         github_url=s.github_url,
         guide_url=s.guide_url,
         about_problem=(
