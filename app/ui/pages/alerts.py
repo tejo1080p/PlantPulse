@@ -20,29 +20,47 @@ def alerts_page() -> None:
         def show(a: dict) -> None:
             body.clear()
             with body:
-                ui.label(f"{a['machine_name']} ({a['machine_id']})").classes("t20 w600")
+                with ui.row().classes("items-start justify-between w-full no-wrap"):
+                    ui.label(f"{a['machine_name']} ({a['machine_id']})").classes("t22 w800")
+                    theme.button(icon="close", on_click=dialog.close, kind="ghost").props(
+                        "round aria-label=Close"
+                    ).classes("icon-btn")
                 theme.pill(a["status"].title(), KIND[a["status"]])
-                ui.label(f"Risk {a['risk']}% · {a['mode_name'] or 'cause unclear'}").classes("t14")
-                ui.label(f"Raised {a['created']}").classes("t12 text2")
+                with ui.element("div").classes("field f-crit" if a["status"] == "open" else "field f-watch"):
+                    ui.label(f"Risk {a['risk']}%").classes("t28 w800 num")
+                    ui.label(a["mode_name"] or "cause unclear").classes("t14 w600")
+                ui.label(f"Raised {a['created']}").classes("t13 text2")
 
                 async def act(action: str) -> None:
                     await asyncio.to_thread(plant.update_alert, a["id"], action)
-                    ui.notify("Alert updated", type="positive")
+                    ui.notify("Alert updated", type=None)
                     dialog.close()
                     grid_area.refresh()
+                    counts.refresh()
 
                 with ui.row().classes("gap-2"):
                     if a["status"] == "open":
-                        ui.button("Acknowledge", on_click=lambda: act("acknowledge")).props("outline no-caps")
+                        theme.button("Acknowledge", on_click=lambda: act("acknowledge"), kind="soft")
                     if a["status"] != "resolved":
-                        ui.button("Mark resolved", on_click=lambda: act("resolve")).props(
-                            "unelevated no-caps color=primary"
-                        )
+                        theme.button("Mark resolved", on_click=lambda: act("resolve"))
             dialog.open()
 
-        ui.toggle(
-            FILTERS, value="active", on_change=lambda e: (state.update(filter=e.value), grid_area.refresh())
-        ).props("no-caps unelevated toggle-color=primary")
+        @ui.refreshable
+        def counts() -> None:
+            allv = plant.alerts_view(None, 200)
+            n = {k: sum(1 for a in allv if a["status"] == k) for k in ("open", "acknowledged", "resolved")}
+            with ui.element("div").classes("stat-row").style("grid-template-columns:repeat(3, minmax(0,1fr))"):
+                theme.stat_tile("Open", n["open"], status="crit", tooltip="New alerts nobody has looked at yet")
+                theme.stat_tile("Acknowledged", n["acknowledged"], status="watch", tooltip="Someone is on it")
+                theme.stat_tile("Resolved", n["resolved"], status="ok", tooltip="Fixed or dismissed")
+
+        counts()
+        theme.segmented(
+            FILTERS,
+            "active",
+            lambda v: (state.update(filter=v), grid_area.refresh()),
+            label="Filter alerts by status",
+        )
 
         @ui.refreshable
         def grid_area() -> None:
@@ -75,20 +93,21 @@ def alerts_page() -> None:
                 {"headerName": "Status", "field": "status", "maxWidth": 150, "filter": False},
                 {"headerName": "Raised", "field": "created"},
             ]
-            theme.aggrid(
-                rows,
-                cols,
-                html_cols=[4],
-                height="520px",
-                on_row_click=lambda d: show(
-                    {
-                        **next(a for a in items if a["id"] == d["id"]),
-                        "risk": d["risk"],
-                        "created": d["created"],
-                        "status": d["status_raw"],
-                    }
-                ),
-            )
+            with ui.element("div").classes("field").style("padding:12px"):
+                theme.aggrid(
+                    rows,
+                    cols,
+                    html_cols=[4],
+                    height="520px",
+                    on_row_click=lambda d: show(
+                        {
+                            **next(a for a in items if a["id"] == d["id"]),
+                            "risk": d["risk"],
+                            "created": d["created"],
+                            "status": d["status_raw"],
+                        }
+                    ),
+                )
 
         grid_area()
-        ui.timer(10, grid_area.refresh)
+        ui.timer(10, lambda: (grid_area.refresh(), counts.refresh()))

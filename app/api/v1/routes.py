@@ -2,8 +2,9 @@
 
 import asyncio
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 
+from app.core.ratelimit import limiter
 from app.schemas.api import AlertAction, AlertOut, MachineOut, PredictionOut, PriorityOut, Reading
 from app.services import plant
 from app.services.predictor import get_predictor, load_metrics
@@ -13,7 +14,8 @@ router = APIRouter(prefix="/api/v1")
 
 
 @router.post("/predict", response_model=PredictionOut, tags=["model"], summary="Score one sensor reading (what-if)")
-def predict(reading: Reading) -> dict:
+@limiter.limit("60/minute")
+def predict(request: Request, reading: Reading) -> dict:
     p = get_predictor()
     row = reading.model_dump()
     pred = p.predict(row, explain=True)

@@ -63,3 +63,12 @@ def test_metrics_endpoint(client):
 def test_pages_render(client):
     for path in ("/", "/alerts", "/priorities", "/whatif", "/model", "/docs"):
         assert client.get(path).status_code == 200, path
+
+
+def test_predict_is_rate_limited(client):
+    from app.core.ratelimit import limiter
+
+    limiter.reset()
+    codes = [client.post("/api/v1/predict", json=GOOD).status_code for _ in range(65)]
+    limiter.reset()
+    assert codes[:60] == [200] * 60 and 429 in codes[60:]

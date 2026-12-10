@@ -4,11 +4,14 @@
 A machine in a factory wears out, overheats or gets overloaded. If it fails during production, the line stops, parts are scrapped and people scramble. If maintenance is done too early, you waste money and time. **Predictive maintenance** tries to say, from sensor readings, "this machine is likely to fail soon, probably in this way", so the team fixes the right machine at the right time. PlantPulse is a small, honest version of that: a dashboard backed by a model trained on a public dataset.
 
 ## 2. What the app does (screen by screen)
-- **Plant floor:** 10 simulated machines as tiles (ID, quality type L/M/H, risk %, sparkline, status). Filter by status. Click a tile for a drawer with the likely failure, "why" bars and the last readings of each sensor. A feed on the right shows live alerts with Acknowledge and Resolve.
-- **Alerts:** all alerts stored in Postgres, filter active/resolved, row click opens details and actions.
+- **Plant floor:** 10 simulated machines as pastel tiles (ID, risk %, sparkline, status) grouped into three lanes by quality type (L, M, H). A header strip counts machines by status, and the filter hides tiles without rebuilding them. Click a tile for a drawer with the likely failure, "why" bars and the last readings of each sensor. A feed on the right shows live alerts with Acknowledge and Resolve.
+- **Alerts:** three counts (open, acknowledged, resolved), all alerts stored in Postgres, filter active/resolved, row click opens details and actions.
 - **Priorities:** which machine to fix first, ranked by `risk x expected downtime hours x cost per hour`, with assumptions visible.
 - **What-if:** five sliders (air temperature, process temperature, speed, torque, tool wear) and a type selector; a gauge, the likely failure type and the readings that drive the risk.
 - **Model:** the evidence: Logistic Regression vs Random Forest, confusion matrix, precision-recall curve, feature importance, failure-type results.
+
+### Design choices
+A calm Nordic style for a monitoring tool: problems should be clear but never shouty. Status is carried by soft pastel colour fields (green, amber, rose) instead of borders or alarm red, always with a word beside the colour so it does not depend on colour alone. The layout is a slim 56 px icon rail on the left, a segmented control in the header (Floor, Alerts, Priorities, What-if, Model) with "Last updated N s ago", machines grouped into three lanes by type with the live alerts as a column on the right. On a phone the rail is hidden, lanes become two-column grids and the segmented control scrolls. Manrope with tabular figures keeps changing numbers from jumping. Tiles cross-fade colour in 250 ms when their status changes, critical tiles breathe (opacity 1 to 0.85 over 2 s), the gauge needle eases in 400 ms, and all of it stops with `prefers-reduced-motion`. Slate blue `#5B7A99` (`#8FB0D1` in dark) is the only accent.
 
 ## 3. Architecture
 One Python process: FastAPI (`/api/v1`, `/health`, `/docs`) with NiceGUI pages mounted on it. A background task (started in the FastAPI lifespan) replays unseen dataset rows onto the 10 machines every 6 s: it scores them, updates the `machines` table and creates an `alerts` row when a machine becomes critical and has no active alert. The trained model is a 2 MB joblib file loaded once.

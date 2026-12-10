@@ -11,3 +11,4 @@ _*.log
 .pytest_cache/
 .ruff_cache/
 tests/_test.db
+.nicegui/
