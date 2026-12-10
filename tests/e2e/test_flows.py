@@ -67,9 +67,9 @@ def test_whatif_preset_changes_risk(page):
     page.get_by_text("Likely failure").or_(page.get_by_text("No failure expected")).first.wait_for()
     before = page.locator(".pill").first.inner_text()
     page.get_by_role("button", name="Heavy load").click()
-    page.wait_for_timeout(1200)
-    after = page.locator(".pill").first.inner_text()
-    assert before != after
+    from playwright.sync_api import expect
+
+    expect(page.locator(".pill").first).not_to_have_text(before, timeout=20_000)
 
 
 def test_model_page_shows_recall(page):
